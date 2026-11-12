@@ -1,0 +1,800 @@
+{
+  "schema_version": "toolrepo-flow/1",
+  "tool": "Kittiwake",
+  "category": "homology",
+  "source": {
+    "files": [
+      "build.sh",
+      "kittiwake.cpp",
+      "run.sh"
+    ]
+  },
+  "author": {
+    "model": "gpt-6-astra",
+    "date": "2026-11-11"
+  },
+  "inputs": [
+    {
+      "id": "queries",
+      "label": "Query proteins",
+      "format": "FASTA",
+      "read": true
+    },
+    {
+      "id": "targets",
+      "label": "Target set",
+      "format": "FASTA",
+      "read": true
+    }
+  ],
+  "stages": [
+    {
+      "id": "encode",
+      "title": "Read and encode proteins",
+      "detail": "Keep 20 amino acids; small mode means total query residues × total target residues <3e13.",
+      "methods": [
+        "sequence_representation/alphabet/full_amino_acid_alphabet"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [
+        "queries",
+        "targets"
+      ],
+      "evidence": [
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            138,
+            138
+          ],
+          "snippet": "for (int i = 0; i < 20; i++) ENC[(u8)AA[i]] = ENC[(u8)(AA[i] + 32)] = i;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            139,
+            143
+          ],
+          "snippet": "ENC['B'] = ENC['b'] = 3;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1125,
+            1125
+          ],
+          "snippet": "load_fasta(argv[1], qdb);"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1126,
+            1126
+          ],
+          "snippet": "load_fasta(argv[2], db);"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1130,
+            1133
+          ],
+          "snippet": "double work = (double)qdb.total * (double)db.total;"
+        }
+      ]
+    },
+    {
+      "id": "mask",
+      "title": "Flag low complexity",
+      "detail": "Flag 12-aa windows at entropy ≤2.2 bits; omit overlapping seeds.",
+      "methods": [
+        "sequence_representation/low_complexity_masking/window_complexity_masking"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            322,
+            322
+          ],
+          "snippet": "q.masked.assign(L, 0);"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            325,
+            325
+          ],
+          "snippet": "const int Wd = 12;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            338,
+            339
+          ],
+          "snippet": "for (int j = i - Wd + 1; j <= i; j++) q.masked[j] = 1;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            537,
+            539
+          ],
+          "snippet": "bool skip = msum > 0;"
+        }
+      ]
+    },
+    {
+      "id": "initial",
+      "title": "Set initial query scores",
+      "detail": "BLOSUM62 plus bias from ±20 aa; scale 0.5 small, 1 large.",
+      "methods": [
+        "scoring_system/composition_adjustment/local_composition_bias_correction"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            347,
+            347
+          ],
+          "snippet": "int lo = std::max(0, i - 20), hi = std::min(L - 1, i + 20);"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            356,
+            356
+          ],
+          "snippet": "if (c >= 10) q.bias[i] = (float)(P.bias * (BGEXP[a] - s / c));"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            371,
+            371
+          ],
+          "snippet": "for (int b = 0; b < 20; b++) row[b] = (a < 20) ? clampi8(B62[a][b] + q.bias[i]) : -1;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1145,
+            1146
+          ],
+          "snippet": "P.maxEnt = 1.5e9;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1158,
+            1159
+          ],
+          "snippet": "P.maxEnt = 1.3e9;"
+        }
+      ]
+    },
+    {
+      "id": "index",
+      "title": "Index neighbourhood words",
+      "detail": "Index query neighbours: k=5, T=18 small; k=6, adaptive T large. Probe with target words.",
+      "methods": [
+        "index/word_tables/query_word_table",
+        "seeding/inexact_words/neighbourhood_words"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            495,
+            495
+          ],
+          "snippet": "if (s + c[r] < T) break;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            545,
+            545
+          ],
+          "snippet": "E.rec(0, 0, 0, &ord[(size_t)i * 20], &sc[(size_t)i * 20], cb);"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            589,
+            591
+          ],
+          "snippet": "enum_query(QS[qi], k, ix.T, ord, sc, [&](u32 idx, u32 g) {"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            785,
+            785
+          ],
+          "snippet": "u32 lo = idx ? off[idx - 1] : 0, hi = off[idx];"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1139,
+            1143
+          ],
+          "snippet": "P.nalign = 2000;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1152,
+            1156
+          ],
+          "snippet": "P.nalign = 5000;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1268,
+            1276
+          ],
+          "snippet": "if (target > 0) { // lowest threshold whose index stays within the entry budget"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1296,
+            1299
+          ],
+          "snippet": "build_index(ix, P.k, T, qlo, qhi);"
+        }
+      ]
+    },
+    {
+      "id": "twohit",
+      "title": "Require paired diagonal hits",
+      "detail": "Require two uncovered hits on the same stored diagonal, separated by 1–32 target positions.",
+      "methods": [
+        "prefilter/diagonal_hit_criteria/two_hit_same_diagonal"
+      ],
+      "condition": "If large mode",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            657,
+            657
+          ],
+          "snippet": "const u32 mind = P.mind, Wspan = (u32)std::max(0, P.W - P.mind);"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            797,
+            797
+          ],
+          "snippet": "bool trig = twohit ? (same & !covered & ((u32)(delta - mind) <= Wspan)) : !covered;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1154,
+            1156
+          ],
+          "snippet": "P.nalign = 5000;"
+        }
+      ]
+    },
+    {
+      "id": "ungapped",
+      "title": "Extend seeds without gaps",
+      "detail": "Score seed plus best 16-aa flanks, then profile X-drop 16; cutoff 22 small, size-derived large.",
+      "methods": [
+        "prefilter/ungapped_filtering/ungapped_extension"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            658,
+            658
+          ],
+          "snippet": "const int l1w = P.l1w, l1thr = P.l1w > 0 ? (int)(P.l1frac * P.ungThr) : -100000;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            712,
+            712
+          ],
+          "snippet": "for (int j = 0; j < k; j++) sc += M32[qp[j] * 32 + tp[j]];"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            723,
+            723
+          ],
+          "snippet": "if (sc + br + bl < l1thr) continue;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            629,
+            629
+          ],
+          "snippet": "} else if (best - cur > X)"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            638,
+            638
+          ],
+          "snippet": "else if (bl - cur > X)"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            749,
+            749
+          ],
+          "snippet": "int sc = ungapped_ext(PG, tr.g, s + tr.pos, k, X, rl);"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            755,
+            757
+          ],
+          "snippet": "if (sc < minthr) continue;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1208,
+            1209
+          ],
+          "snippet": "double s0 = log(0.134 * mbar * (double)db.total / P.nalign) / LAMBDA_U;"
+        }
+      ]
+    },
+    {
+      "id": "candidates",
+      "title": "Retain ranked candidates",
+      "detail": "Keep each target’s best diagonal; cap new targets at 2,000 small or 5,000 large, then add prior hits.",
+      "methods": [
+        "prefilter/candidate_selection/ranked_candidate_cutoff"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            763,
+            768
+          ],
+          "snippet": "if (c.v.size() >= 2 * capN) {"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1330,
+            1330
+          ],
+          "snippet": "if (i == 0 || cs[i].t != cs[i - 1].t) cs[w++] = cs[i];"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1333,
+            1335
+          ],
+          "snippet": "std::nth_element(cs.begin(), cs.begin() + P.nalign, cs.end(),"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1339,
+            1339
+          ],
+          "snippet": "for (const Hit& h : hv) cs.push_back(Cand{h.t, h.diag, INT_MAX});"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1143,
+            1143
+          ],
+          "snippet": "P.nalign = 2000;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1156,
+            1156
+          ],
+          "snippet": "P.nalign = 5000;"
+        }
+      ]
+    },
+    {
+      "id": "align",
+      "title": "Score local alignments",
+      "detail": "Smith–Waterman on target windows; BLOSUM62 then profiles, gaps 12/1; adjust bits for sequence lengths.",
+      "methods": [
+        "gapped_alignment/matrix_dp/full_matrix_dp",
+        "scoring_system/substitution_scoring/matrix_with_affine_gaps"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            129,
+            129
+          ],
+          "snippet": "static const int GAPO = 12, GAPE = 1;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            371,
+            371
+          ],
+          "snippet": "for (int b = 0; b < 20; b++) row[b] = (a < 20) ? clampi8(B62[a][b] + q.bias[i]) : -1;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            866,
+            866
+          ],
+          "snippet": "vH = _mm256_adds_epi16(vH, _mm256_loadu_si256(vP + i));"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            914,
+            914
+          ],
+          "snippet": "int h = std::max(std::max(0, diag + prof[(size_t)i * 32 + c]), std::max(e, f));"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1365,
+            1375
+          ],
+          "snippet": "int B = 48 + L / 4;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1377,
+            1379
+          ],
+          "snippet": "double adj = bits_of(sc) - qcorr;"
+        }
+      ]
+    },
+    {
+      "id": "reverse",
+      "title": "Correct with reversed targets",
+      "detail": "Score reversed target windows; subtract excess bits using margins 8 for ranking and 1 for inclusion.",
+      "methods": [],
+      "condition": "If large mode",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1161,
+            1163
+          ],
+          "snippet": "P.revmargin_inc = 1;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1386,
+            1389
+          ],
+          "snippet": "for (int i = 0; i < wl; i++) tl.rbuf[i] = ts[we - 1 - i];"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1390,
+            1396
+          ],
+          "snippet": "double exci = exc + P.revmargin - P.revmargin_inc;"
+        }
+      ]
+    },
+    {
+      "id": "select",
+      "title": "Rank hits and test convergence",
+      "detail": "Keep E≤10, top 4,000; on nonfinal passes use E≤0.01 nonidentical hits and freeze unchanged inclusion sets.",
+      "methods": [
+        "search_strategy/pass_structure/iterative_profile_search"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1354,
+            1354
+          ],
+          "snippet": "const double minbits = lsp - log2(P.repE);"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1398,
+            1398
+          ],
+          "snippet": "if (adj < minbits) continue;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1403,
+            1407
+          ],
+          "snippet": "std::sort(hv.begin(), hv.end(), [](const Hit& x, const Hit& y) {"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1411,
+            1414
+          ],
+          "snippet": "if (hv[i].inc < lsp - log2(P.incE)) continue;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1424,
+            1428
+          ],
+          "snippet": "if (sg == sig[qa] && P.skipconv && (small_mode || it >= 1)) {"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1227,
+            1227
+          ],
+          "snippet": "for (int it = 0; it < P.iters; it++) {"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1230,
+            1230
+          ],
+          "snippet": "if (it > 0 && now() - T0 + 1.5 * iterDur > P.tlimit) {"
+        }
+      ]
+    },
+    {
+      "id": "trace",
+      "title": "Trace profile alignments",
+      "detail": "Sample at most 400 hits; banded local traceback retries wider below 85 % of the scoring-stage score.",
+      "methods": [
+        "gapped_alignment/matrix_dp/banded_local_dp"
+      ],
+      "condition": "If new hits qualify",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1430,
+            1434
+          ],
+          "snippet": "if (inc.empty()) return;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1438,
+            1438
+          ],
+          "snippet": "int W = std::min(256, P.tbW + L / 16);"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1450,
+            1456
+          ],
+          "snippet": "int s = banded_tb(q.pssm, L, ts, n, diag, Wb, tl, &tl.rows[(size_t)nr * L]);"
+        }
+      ]
+    },
+    {
+      "id": "profile",
+      "title": "Update position scores",
+      "detail": "Use query and weighted traceback rows; smooth with matrix pseudocounts, weight 10 small or 7 large.",
+      "methods": [
+        "scoring_system/profile_scoring/position_specific_score_matrix"
+      ],
+      "condition": "If rows remain",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            411,
+            411
+          ],
+          "snippet": "s += 1.0 / (kd[i] * (double)cnt[(size_t)i * 20 + q.seq[i]]);"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            422,
+            422
+          ],
+          "snippet": "s += 1.0 / (kd[i] * (double)cnt[(size_t)i * 20 + row[i]]);"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            467,
+            469
+          ],
+          "snippet": "double ratio = (alpha * fi[a] / BG[a] + P.beta * g) / (alpha + P.beta);"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1145,
+            1147
+          ],
+          "snippet": "P.maxEnt = 1.5e9;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1158,
+            1160
+          ],
+          "snippet": "P.maxEnt = 1.3e9;"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1459,
+            1459
+          ],
+          "snippet": "if (nr > 0) pssm_from_rows(q, tl.rows, nr);"
+        }
+      ]
+    },
+    {
+      "id": "write",
+      "title": "Write ranked hits",
+      "detail": "Write query, target, E-value and adjusted bits in query blocks; at most 4,000 hits per query.",
+      "methods": [],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1406,
+            1406
+          ],
+          "snippet": "if (hv.size() > (size_t)P.maxhits) hv.resize(P.maxhits);"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1471,
+            1471
+          ],
+          "snippet": "for (size_t qi = 0; qi < Qn; qi++) {"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1478,
+            1481
+          ],
+          "snippet": "float bs = std::min(prev, h.adj);"
+        },
+        {
+          "file": "kittiwake.cpp",
+          "lines": [
+            1490,
+            1490
+          ],
+          "snippet": "fwrite(ob.data(), 1, ob.size(), fo);"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    [
+      "encode"
+    ],
+    [
+      "mask",
+      "initial"
+    ],
+    [
+      "index"
+    ],
+    [
+      "twohit"
+    ],
+    [
+      "ungapped"
+    ],
+    [
+      "candidates"
+    ],
+    [
+      "align"
+    ],
+    [
+      "reverse"
+    ],
+    [
+      "select"
+    ],
+    [
+      "trace"
+    ],
+    [
+      "profile"
+    ],
+    [
+      "write"
+    ]
+  ],
+  "loops": [
+    {
+      "first_row": 2,
+      "last_row": 10,
+      "label": "Up to 5 small/3 large; forecast may stop"
+    }
+  ],
+  "bypass": [],
+  "outputs": [
+    {
+      "id": "hits",
+      "label": "Ranked hits",
+      "format": "TSV: IDs, E-value, bits"
+    }
+  ]
+}
