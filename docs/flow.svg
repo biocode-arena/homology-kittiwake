@@ -52,8 +52,8 @@
 <rect x="16" y="401" width="448" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6"/>
 <text x="28" y="420.96" font-size="11" fill="#56657a" font-weight="600">Index · Seeding</text>
 <text x="28" y="443.04" font-size="14" fill="#202c3a" font-weight="600">Index neighbourhood words</text>
-<text x="28" y="463.32" font-size="12" fill="#56657a">Index query neighbours: k=5, T=18 small; k=6, adaptive T large.</text>
-<text x="28" y="478.32" font-size="12" fill="#56657a">Probe with target words.</text>
+<text x="28" y="463.32" font-size="12" fill="#56657a">Index query neighbours: k=5, threshold T=18 small; k=6, adaptive T</text>
+<text x="28" y="478.32" font-size="12" fill="#56657a">large. Probe with target words.</text>
 </g>
 <g data-stage="twohit">
 <rect x="16" y="514" width="448" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>

@@ -185,7 +185,7 @@
     {
       "id": "index",
       "title": "Index neighbourhood words",
-      "detail": "Index query neighbours: k=5, T=18 small; k=6, adaptive T large. Probe with target words.",
+      "detail": "Index query neighbours: k=5, threshold T=18 small; k=6, adaptive T large. Probe with target words.",
       "methods": [
         "index/word_tables/query_word_table",
         "seeding/inexact_words/neighbourhood_words"

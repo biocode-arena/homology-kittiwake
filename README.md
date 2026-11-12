@@ -22,24 +22,12 @@ Rank 1 of 26 in the homology Software Ranking, feed of 2026-11-11.
 
 *Figure 1. How Kittiwake works. Steps of the default run in the benchmark, summarised by an LLM from the benchmarked source, each anchored to code lines. Tags name the ontology slot. ◆ step uses a method outside the reference library (figure 2).*
 
-Kittiwake searches protein sequences with iterative position-specific scoring profiles.
-It excludes low-complexity query windows from seeding, adjusts scores for local composition and indexes similar query words whose profile scores meet a threshold.
-Database scanning uses diagonal seed hits, a short consensus filter and ungapped extension with an X-drop of 16.
-Candidate target windows undergo affine-gap Smith-Waterman scoring, using AVX2 striped alignment when its runtime self-test passes or a scalar implementation otherwise.
-Confident hits supply banded traceback alignments for profile updates with Henikoff weights and substitution-based pseudocounts.
-When the product of query and database residue counts is below 3×10¹³, defaults use five-residue seeds, single-hit triggering, up to 2000 new alignment candidates per query and five iterations.
-Larger searches use six-residue seeds, two-hit triggering, up to 5000 new candidates and three iterations, with adaptive index depth and reverse-target score correction; inclusion uses a stricter correction than reporting.
-Previous hits are added back for rescoring.
-Reporting uses an adjusted E-value cutoff of 10; profile inclusion uses 0.01.
-Each query retains at most 4000 hits and samples at most 400 qualifying hits for profile construction.
-A per-query, per-iteration budget of 1.5×10¹¹ alignment cells is checked before each target, so the final target can exceed it.
-Index thresholds rise if a batch exceeds four billion entries.
-Later iterations are skipped when elapsed time plus 1.5 times the preceding iteration duration exceeds 5400 seconds, or 21600 seconds for databases above five billion residues; this is not a hard timeout.
-Unchanged inclusion sets can stop individual queries early.
-AVX2 scores use saturating 16-bit arithmetic.
-Static inspection found that the 512-byte output buffer is copied using the full length returned by snprintf.
-A required length of 512 bytes inserts truncation and a NUL byte; larger lengths can also read past the buffer.
-This is a static finding from the source audit.
+- Uses five-residue seeds for five rounds below 3×10¹³ query × database residues, else six-residue seeds for three rounds
+- Filters diagonal seed hits with a consensus check and ungapped extension (X-drop 16)
+- Checks a 1.5×10¹¹-cell budget per query per iteration before each target, allowing the final target to exceed it
+- Uses AVX2 striped affine-gap Smith-Waterman if its runtime self-test passes, or scalar scoring otherwise
+- Updates profiles from up to 400 hits at E at most 0.01 using Henikoff weights and substitution-based pseudocounts
+- Writes at most 4000 hits per query with adjusted E at most 10
 
 ## Design compared with established tools
 
